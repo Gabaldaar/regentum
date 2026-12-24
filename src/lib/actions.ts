@@ -967,9 +967,9 @@ export async function addContrato(ps: any, fd: FormData) {
   const endDateStr = fd.get('fechaFin') as string;
   const moneda = (fd.get('moneda') as string || 'ARS').toUpperCase();
 
-  const s = new Date(startDateStr);
-  const e = new Date(endDateStr);
-  if (isNaN(s.getTime()) || isNaN(e.getTime())) return { success: false, message: 'Fechas inválidas.' };
+  const s = parseDateSafely(startDateStr);
+  const e = parseDateSafely(endDateStr);
+  if (!s || !e || isNaN(s.getTime()) || isNaN(e.getTime())) return { success: false, message: 'Fechas inválidas.' };
 
   const data = { 
     orgId,
