@@ -132,22 +132,31 @@ interface EmailSenderProps {
     contrato?: ContratoWithDetails;
     periodo?: PeriodoPago;
     payment?: Payment;
+    payments?: Payment[];
     onOpenChange: (isOpen: boolean) => void;
     isOpen: boolean;
     children?: ReactNode;
 }
 
-export function EmailSender({ booking, contrato, periodo, payment, children, isOpen, onOpenChange }: EmailSenderProps) {
+export function EmailSender({ booking, contrato, periodo, payment, payments, children, isOpen, onOpenChange }: EmailSenderProps) {
   const { t } = useTranslation();
   const { appUser, orgId } = useAuth();
   const isPersonalFlavor = appUser?.appFlavor !== 'commercial';
 
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+  const [selectedPaymentId, setSelectedPaymentId] = useState<string>('');
   const [processedBody, setProcessedBody] = useState('');
   const [processedSubject, setProcessedSubject] = useState('');
   const [replyToEmail, setReplyToEmail] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
+
+  const activePayment = useMemo(() => {
+    if (payments && payments.length > 0) {
+      return payments.find(p => p.id === selectedPaymentId) || payments[0];
+    }
+    return payment;
+  }, [payments, selectedPaymentId, payment]);
 
   const activeRecord = booking || contrato;
   const { tenant, property } = activeRecord || {};
@@ -159,7 +168,7 @@ export function EmailSender({ booking, contrato, periodo, payment, children, isO
         const fetchedTemplates = await getEmailTemplates(orgId);
         setTemplates(fetchedTemplates);
         
-        if (payment || (periodo && periodo.montoPagado > 0)) {
+        if (activePayment || (periodo && periodo.montoPagado > 0)) {
             const paymentTemplate = fetchedTemplates.find(t => t.name.toLowerCase().includes('pago') || t.name.toLowerCase().includes('confirmación'));
             if (paymentTemplate) {
                 setSelectedTemplateId(paymentTemplate.id);
@@ -170,10 +179,15 @@ export function EmailSender({ booking, contrato, periodo, payment, children, isO
     } finally {
         setLoading(false);
     }
-  }, [payment, periodo, orgId]);
+  }, [activePayment, periodo, orgId]);
 
   useEffect(() => {
     if (isOpen && orgId) {
+      if (payments && payments.length > 0) {
+        setSelectedPaymentId(payments[0].id);
+      } else {
+        setSelectedPaymentId('');
+      }
       fetchTemplates();
       if (isPersonalFlavor) {
         getEmailSettings(orgId).then(settings => {
@@ -184,10 +198,11 @@ export function EmailSender({ booking, contrato, periodo, payment, children, isO
       }
     } else {
         setSelectedTemplateId('');
+        setSelectedPaymentId('');
         setProcessedBody('');
         setProcessedSubject('');
     }
-  }, [isOpen, isPersonalFlavor, fetchTemplates, orgId]);
+  }, [isOpen, isPersonalFlavor, fetchTemplates, orgId, payments]);
 
   const replacements = useMemo(() => {
       if (!activeRecord || !tenant || !property) return {};
@@ -263,12 +278,12 @@ export function EmailSender({ booking, contrato, periodo, payment, children, isO
         baseReplacements[`{{propiedad.customField${i}Value}}`] = (property[valueKey] as string) || '';
       }
 
-      if (payment) {
-          const paymentCurrency = payment.originalArsAmount ? 'ARS' : (payment.currency || currency);
-          const paymentAmount = payment.originalArsAmount || payment.amount;
+      if (activePayment) {
+          const paymentCurrency = activePayment.originalArsAmount ? 'ARS' : (activePayment.currency || currency);
+          const paymentAmount = activePayment.originalArsAmount || activePayment.amount;
           
           baseReplacements['{{montoPago}}'] = formatCurrencyForEmail(paymentAmount, paymentCurrency);
-          baseReplacements['{{fechaPago}}'] = formatDateForEmail(payment.date);
+          baseReplacements['{{fechaPago}}'] = formatDateForEmail(activePayment.date);
       } else if (periodo && periodo.montoPagado > 0) {
           baseReplacements['{{montoPago}}'] = formatCurrencyForEmail(periodo.montoPagado, currency);
           baseReplacements['{{fechaPago}}'] = 'N/A';
@@ -276,7 +291,7 @@ export function EmailSender({ booking, contrato, periodo, payment, children, isO
 
       return baseReplacements;
 
-  }, [activeRecord, booking, contrato, periodo, tenant, property, payment]);
+  }, [activeRecord, booking, contrato, periodo, tenant, property, activePayment]);
 
 
   useEffect(() => {
@@ -339,6 +354,29 @@ export function EmailSender({ booking, contrato, periodo, payment, children, isO
         )}
         
         <div className="space-y-4 py-4">
+            {payments && payments.length > 1 && (
+                <div>
+                    <label htmlFor="payment-select" className='block text-sm font-medium mb-1'>Pago a informar</label>
+                    <Select value={selectedPaymentId} onValueChange={setSelectedPaymentId}>
+                        <SelectTrigger id="payment-select">
+                            <SelectValue placeholder="Seleccioná un pago" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {payments.map(p => {
+                                const pCur = p.originalArsAmount ? 'ARS' : (p.currency || contrato?.moneda || 'ARS');
+                                const pAmt = p.originalArsAmount || p.amount;
+                                const pDate = parseDateSafely(p.date);
+                                const dateLabel = pDate ? format(pDate, 'dd/MM/yyyy', { locale: es }) : p.date;
+                                return (
+                                    <SelectItem key={p.id} value={p.id}>
+                                        {dateLabel} — {pCur} {formatCurrencyForEmail(pAmt, pCur)}{p.description ? ` (${p.description})` : ''}
+                                    </SelectItem>
+                                );
+                            })}
+                        </SelectContent>
+                    </Select>
+                </div>
+            )}
             <div>
                 <label htmlFor="template" className='block text-sm font-medium mb-1'>{t('bookings.email_dialog.template_label')}</label>
                 {loading ? (

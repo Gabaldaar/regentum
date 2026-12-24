@@ -50,7 +50,7 @@ export default function ContratoDetailPage() {
     const id = params.id as string;
     const [contrato, setContrato] = useState<ContratoWithDetails | null>(null);
     const [periodos, setPeriodos] = useState<PeriodoPago[]>([]);
-    const [paymentsByPeriodo, setPaymentsByPeriodo] = useState<Record<string, Payment>>({});
+    const [paymentsByPeriodo, setPaymentsByPeriodo] = useState<Record<string, Payment[]>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [selectedPeriodo, setSelectedPeriodo] = useState<PeriodoPago | null>(null);
     const [baseValueForAdjustment, setBaseValueForAdjustment] = useState<number>(0);
@@ -60,7 +60,7 @@ export default function ContratoDetailPage() {
     const [isContractManagerOpen, setIsContractManagerOpen] = useState(false);
     const [isEmailSenderOpen, setIsEmailSenderOpen] = useState(false);
     const [selectedPeriodoForEmail, setSelectedPeriodoForEmail] = useState<PeriodoPago | undefined>(undefined);
-    const [selectedPaymentForEmail, setSelectedPaymentForEmail] = useState<Payment | undefined>(undefined);
+    const [selectedPaymentsForEmail, setSelectedPaymentsForEmail] = useState<Payment[]>([]);
     const { toast } = useToast();
 
     const { width } = useWindowSize();
@@ -137,13 +137,14 @@ export default function ContratoDetailPage() {
             const periodosList = periodosSnap.docs.map(d => ({ id: d.id, ...d.data() } as PeriodoPago))
                 .sort((a, b) => (parseDateSafely(a.fechaDesde)?.getTime() || 0) - (parseDateSafely(b.fechaDesde)?.getTime() || 0));
 
-            const paymentsMap: Record<string, Payment> = {};
+            const paymentsMap: Record<string, Payment[]> = {};
             paymentsSnap.docs
                 .map(d => ({ id: d.id, ...d.data() } as Payment))
-                .sort((a, b) => (parseDateSafely(a.date)?.getTime() || 0) - (parseDateSafely(b.date)?.getTime() || 0))
+                .sort((a, b) => (parseDateSafely(b.date)?.getTime() || 0) - (parseDateSafely(a.date)?.getTime() || 0))
                 .forEach(p => {
                     if (p.periodoPagoId) {
-                        paymentsMap[p.periodoPagoId] = p;
+                        if (!paymentsMap[p.periodoPagoId]) paymentsMap[p.periodoPagoId] = [];
+                        paymentsMap[p.periodoPagoId].push(p);
                     }
                 });
 
@@ -168,7 +169,7 @@ export default function ContratoDetailPage() {
 
     const handleEmailClick = (periodo: PeriodoPago) => {
         setSelectedPeriodoForEmail(periodo);
-        setSelectedPaymentForEmail(paymentsByPeriodo[periodo.id]);
+        setSelectedPaymentsForEmail(paymentsByPeriodo[periodo.id] || []);
         setIsEmailSenderOpen(true);
     };
 
@@ -607,7 +608,7 @@ export default function ContratoDetailPage() {
                 <EmailSender
                     contrato={contrato}
                     periodo={selectedPeriodoForEmail}
-                    payment={selectedPaymentForEmail}
+                    payments={selectedPaymentsForEmail}
                     isOpen={isEmailSenderOpen}
                     onOpenChange={setIsEmailSenderOpen}
                 />
