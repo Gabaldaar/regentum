@@ -71,7 +71,12 @@ const basePlaceholderList = [
     { code: "{{fechaPago}}", labelKey: "common.placeholders_labels.payment_date" },
     { code: "{{fechaActual}}", labelKey: "common.placeholders_labels.current_date" },
     { code: "{{fechaGarantiaRecibida}}", labelKey: "common.placeholders_labels.guarantee_received_date" },
-    { code: "{{fechaGarantiaDevuelta}}", labelKey: "common.placeholders_labels.guarantee_returned_date" }
+    { code: "{{fechaGarantiaDevuelta}}", labelKey: "common.placeholders_labels.guarantee_returned_date" },
+    { code: "{{cuota.periodo}}", labelKey: "", label: "Cuota: Período" },
+    { code: "{{cuota.vencimiento}}", labelKey: "", label: "Cuota: Vencimiento" },
+    { code: "{{cuota.monto}}", labelKey: "", label: "Cuota: Monto" },
+    { code: "{{cuota.pagado}}", labelKey: "", label: "Cuota: Pagado" },
+    { code: "{{cuota.saldo}}", labelKey: "", label: "Cuota: Saldo" }
 ];
 
 const PlaceholderButton = ({ code, label }: { code: string; label: string }) => {

@@ -3,7 +3,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Loader2, ChevronLeft, User, Building2, Calendar, Wallet, FileText, Info, Notebook, ShieldCheck, ClipboardList, TrendingUp, Trash2 } from 'lucide-react';
+import { Loader2, ChevronLeft, User, Building2, Calendar, Wallet, FileText, Info, Notebook, ShieldCheck, ClipboardList, TrendingUp, Trash2, Mail } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,10 +16,11 @@ import { ContratoPaymentForm } from '@/components/contrato-payment-form';
 import { ContratoAdjustmentForm } from '@/components/contrato-adjustment-form';
 import { NotesViewer } from '@/components/notes-viewer';
 import { ContratoContractManager } from '@/components/contrato-contract-manager';
+import { EmailSender } from '@/components/email-sender';
 import { useToast } from '@/components/ui/use-toast';
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Contrato, PeriodoPago, Property, Tenant, ContratoStatus, GuaranteeStatus } from "@/lib/data";
+import { Contrato, PeriodoPago, Payment, Property, Tenant, ContratoStatus, GuaranteeStatus } from "@/lib/data";
 import useWindowSize from "@/hooks/use-window-size";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from "@/i18n/useTranslation";
@@ -49,6 +50,7 @@ export default function ContratoDetailPage() {
     const id = params.id as string;
     const [contrato, setContrato] = useState<ContratoWithDetails | null>(null);
     const [periodos, setPeriodos] = useState<PeriodoPago[]>([]);
+    const [paymentsByPeriodo, setPaymentsByPeriodo] = useState<Record<string, Payment>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [selectedPeriodo, setSelectedPeriodo] = useState<PeriodoPago | null>(null);
     const [baseValueForAdjustment, setBaseValueForAdjustment] = useState<number>(0);
@@ -56,6 +58,9 @@ export default function ContratoDetailPage() {
     const [isAdjustmentFormOpen, setIsAdjustmentFormOpen] = useState(false);
     const [isNotesOpen, setIsNotesOpen] = useState(false);
     const [isContractManagerOpen, setIsContractManagerOpen] = useState(false);
+    const [isEmailSenderOpen, setIsEmailSenderOpen] = useState(false);
+    const [selectedPeriodoForEmail, setSelectedPeriodoForEmail] = useState<PeriodoPago | undefined>(undefined);
+    const [selectedPaymentForEmail, setSelectedPaymentForEmail] = useState<Payment | undefined>(undefined);
     const { toast } = useToast();
 
     const { width } = useWindowSize();
@@ -113,10 +118,11 @@ export default function ContratoDetailPage() {
 
             const contratoData = { id: contratoDoc.id, ...contratoDoc.data() } as Contrato;
             
-            const [propDoc, tenantDoc, periodosSnap] = await Promise.all([
+            const [propDoc, tenantDoc, periodosSnap, paymentsSnap] = await Promise.all([
                 getDoc(doc(db, 'properties', contratoData.propertyId)),
                 getDoc(doc(db, 'tenants', contratoData.tenantId)),
-                getDocs(query(collection(db, 'periodosPago'), where('contratoId', '==', id)))
+                getDocs(query(collection(db, 'periodosPago'), where('contratoId', '==', id))),
+                getDocs(query(collection(db, 'payments'), where('contratoId', '==', id)))
             ]);
 
             const tenant = tenantDoc.exists() ? { id: tenantDoc.id, ...tenantDoc.data() } as Tenant : undefined;
@@ -131,8 +137,19 @@ export default function ContratoDetailPage() {
             const periodosList = periodosSnap.docs.map(d => ({ id: d.id, ...d.data() } as PeriodoPago))
                 .sort((a, b) => (parseDateSafely(a.fechaDesde)?.getTime() || 0) - (parseDateSafely(b.fechaDesde)?.getTime() || 0));
 
+            const paymentsMap: Record<string, Payment> = {};
+            paymentsSnap.docs
+                .map(d => ({ id: d.id, ...d.data() } as Payment))
+                .sort((a, b) => (parseDateSafely(a.date)?.getTime() || 0) - (parseDateSafely(b.date)?.getTime() || 0))
+                .forEach(p => {
+                    if (p.periodoPagoId) {
+                        paymentsMap[p.periodoPagoId] = p;
+                    }
+                });
+
             setContrato(enrichedContrato);
             setPeriodos(periodosList);
+            setPaymentsByPeriodo(paymentsMap);
          } catch (error) {
             console.error("Error fetching contract details:", error);
          } finally {
@@ -147,6 +164,12 @@ export default function ContratoDetailPage() {
     const handlePayClick = (periodo: PeriodoPago) => {
         setSelectedPeriodo(periodo);
         setIsPaymentFormOpen(true);
+    };
+
+    const handleEmailClick = (periodo: PeriodoPago) => {
+        setSelectedPeriodoForEmail(periodo);
+        setSelectedPaymentForEmail(paymentsByPeriodo[periodo.id]);
+        setIsEmailSenderOpen(true);
     };
 
     const handleAdjustClick = (periodo: PeriodoPago) => {
@@ -368,9 +391,9 @@ export default function ContratoDetailPage() {
                                                     </p>
                                                 </div>
                                             </div>
-                                            {(!isPaid || needsAdjustment || periodo.indiceAplicado) && (
-                                                <div className="space-y-2 pt-2 border-t">
-                                                    {needsAdjustment ? (
+                                            <div className="space-y-2 pt-2 border-t">
+                                                {(!isPaid || needsAdjustment || periodo.indiceAplicado) && (
+                                                    needsAdjustment ? (
                                                         <Button 
                                                             className="w-full bg-orange-600 hover:bg-orange-700 shadow-sm" 
                                                             size="sm" 
@@ -411,9 +434,19 @@ export default function ContratoDetailPage() {
                                                                 </Button>
                                                             )}
                                                         </>
-                                                    )}
-                                                </div>
-                                            )}
+                                                    )
+                                                )}
+                                                <Button 
+                                                    variant="outline" 
+                                                    size="sm" 
+                                                    className="w-full shadow-sm" 
+                                                    onClick={() => handleEmailClick(periodo)}
+                                                    disabled={!contrato.tenant?.email}
+                                                >
+                                                    <Mail className="mr-2 h-4 w-4" />
+                                                    {t('bookings.tooltips.email')}
+                                                </Button>
+                                            </div>
                                         </CardContent>
                                     </Card>
                                 )
@@ -503,6 +536,22 @@ export default function ContratoDetailPage() {
                                                             )}
                                                         </>
                                                     )}
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <Button 
+                                                                    variant="ghost" 
+                                                                    size="icon" 
+                                                                    className="h-8 w-8" 
+                                                                    onClick={() => handleEmailClick(periodo)}
+                                                                    disabled={!contrato.tenant?.email}
+                                                                >
+                                                                    <Mail className="h-4 w-4" />
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent><p>{contrato.tenant?.email ? t('bookings.tooltips.email') : 'El inquilino no tiene email'}</p></TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
                                                 </div>
                                             </TableCell>
                                         </TableRow>
@@ -551,6 +600,16 @@ export default function ContratoDetailPage() {
                     onOpenChange={setIsContractManagerOpen}
                     onContractUpdated={fetchData}
                     onSignatureClick={(c) => handleOpenWhatsAppSignature(c)}
+                />
+            )}
+
+            {contrato && (
+                <EmailSender
+                    contrato={contrato}
+                    periodo={selectedPeriodoForEmail}
+                    payment={selectedPaymentForEmail}
+                    isOpen={isEmailSenderOpen}
+                    onOpenChange={setIsEmailSenderOpen}
                 />
             )}
         </div>

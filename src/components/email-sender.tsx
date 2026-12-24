@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { BookingWithDetails, EmailTemplate, Payment, getEmailSettings, getEmailTemplates } from '@/lib/data';
+import { BookingWithDetails, ContratoWithDetails, EmailTemplate, Payment, PeriodoPago, getEmailSettings, getEmailTemplates } from '@/lib/data';
 import { AlertTriangle, Send, Loader2 } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { format } from 'date-fns';
@@ -128,14 +128,16 @@ const formatCurrencyForEmail = (amount: number | null | undefined, currency: str
 
 
 interface EmailSenderProps {
-    booking: BookingWithDetails;
+    booking?: BookingWithDetails;
+    contrato?: ContratoWithDetails;
+    periodo?: PeriodoPago;
     payment?: Payment;
     onOpenChange: (isOpen: boolean) => void;
     isOpen: boolean;
     children?: ReactNode;
 }
 
-export function EmailSender({ booking, payment, children, isOpen, onOpenChange }: EmailSenderProps) {
+export function EmailSender({ booking, contrato, periodo, payment, children, isOpen, onOpenChange }: EmailSenderProps) {
   const { t } = useTranslation();
   const { appUser, orgId } = useAuth();
   const isPersonalFlavor = appUser?.appFlavor !== 'commercial';
@@ -147,7 +149,8 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
   const [replyToEmail, setReplyToEmail] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
 
-  const { tenant, property } = booking || {};
+  const activeRecord = booking || contrato;
+  const { tenant, property } = activeRecord || {};
 
   const fetchTemplates = useCallback(async () => {
     if (!orgId) return;
@@ -156,7 +159,7 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
         const fetchedTemplates = await getEmailTemplates(orgId);
         setTemplates(fetchedTemplates);
         
-        if (payment) {
+        if (payment || (periodo && periodo.montoPagado > 0)) {
             const paymentTemplate = fetchedTemplates.find(t => t.name.toLowerCase().includes('pago') || t.name.toLowerCase().includes('confirmación'));
             if (paymentTemplate) {
                 setSelectedTemplateId(paymentTemplate.id);
@@ -167,7 +170,7 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
     } finally {
         setLoading(false);
     }
-  }, [payment, orgId]);
+  }, [payment, periodo, orgId]);
 
   useEffect(() => {
     if (isOpen && orgId) {
@@ -187,15 +190,25 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
   }, [isOpen, isPersonalFlavor, fetchTemplates, orgId]);
 
   const replacements = useMemo(() => {
-      if (!booking || !tenant || !property) return {};
+      if (!activeRecord || !tenant || !property) return {};
 
-      const amountInWords = booking.amount ? numeroALetras(booking.amount) : '';
-      const guaranteeAmountInWords = numeroALetras(booking.guaranteeAmount ?? 0);
-      
       const currencyNames: {[key: string]: string} = {
         'ARS': 'PESOS',
         'USD': 'DÓLARES ESTADOUNIDENSES',
       };
+
+      const startDate = booking ? booking.startDate : contrato?.fechaInicio;
+      const endDate = booking ? booking.endDate : contrato?.fechaFin;
+      const currency = booking ? booking.currency : (contrato?.moneda || 'ARS');
+      const amount = booking ? booking.amount : (periodo ? periodo.montoAjustado : (contrato?.montoInicial ?? 0));
+      const balance = booking ? booking.balance : (periodo ? Math.max(0, (periodo.montoAjustado || 0) - (periodo.montoPagado || 0)) : 0);
+      const guaranteeAmount = booking ? (booking.guaranteeAmount ?? 0) : (contrato?.montoGarantia ?? 0);
+      const guaranteeCurrency = booking ? (booking.guaranteeCurrency || 'USD') : (contrato?.monedaGarantia || 'USD');
+      const guaranteeReceivedDate = booking ? booking.guaranteeReceivedDate : contrato?.guaranteeReceivedDate;
+      const guaranteeReturnedDate = booking ? booking.guaranteeReturnedDate : contrato?.guaranteeReturnedDate;
+
+      const amountInWords = amount ? numeroALetras(amount) : '';
+      const guaranteeAmountInWords = numeroALetras(guaranteeAmount);
 
       const baseReplacements: { [key: string]: string } = {
         '{{inquilino.nombre}}': tenant.name,
@@ -203,27 +216,44 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
         '{{inquilino.direccion}}': `${tenant.address || ''}, ${tenant.city || ''}`.trim().replace(/^,|,$/g, ''),
         '{{propiedad.nombre}}': property.name,
         '{{propiedad.direccion}}': property.address,
-        '{{fechaCheckIn}}': formatDateForEmail(booking.startDate),
-        '{{fechaCheckOut}}': formatDateForEmail(booking.endDate),
-        '{{monto}}': formatCurrencyForEmail(booking.amount, booking.currency),
-        '{{montoReserva}}': formatCurrencyForEmail(booking.amount, booking.currency),
-        '{{saldoReserva}}': formatCurrencyForEmail(booking.balance, booking.currency),
+        '{{fechaCheckIn}}': formatDateForEmail(startDate),
+        '{{fechaCheckOut}}': formatDateForEmail(endDate),
+        '{{monto}}': formatCurrencyForEmail(amount, currency),
+        '{{montoReserva}}': formatCurrencyForEmail(amount, currency),
+        '{{saldoReserva}}': formatCurrencyForEmail(balance, currency),
         '{{montoEnLetras}}': amountInWords,
-        '{{montoGarantia}}': formatCurrencyForEmail(booking.guaranteeAmount, booking.guaranteeCurrency || 'USD'),
+        '{{montoGarantia}}': formatCurrencyForEmail(guaranteeAmount, guaranteeCurrency),
         '{{montoGarantiaEnLetras}}': guaranteeAmountInWords,
-        '{{moneda}}': booking.currency || '',
-        '{{monedaNombre}}': currencyNames[booking.currency] || booking.currency,
-        '{{monedaGarantia}}': booking.guaranteeCurrency || 'USD',
-        '{{monedaGarantiaNombre}}': currencyNames[booking.guaranteeCurrency || 'USD'] || (booking.guaranteeCurrency || 'USD'),
+        '{{moneda}}': currency || '',
+        '{{monedaNombre}}': currencyNames[currency] || currency,
+        '{{monedaGarantia}}': guaranteeCurrency,
+        '{{monedaGarantiaNombre}}': currencyNames[guaranteeCurrency] || guaranteeCurrency,
         '{{propietario.nombre}}': property.ownerName || '',
         '{{propietario.dni}}': property.ownerDni || '',
         '{{propietario.domicilio}}': property.ownerAddress || '',
         '{{propietario.telefono}}': property.ownerPhone || '',
         '{{propietario.mail}}': property.ownerEmail || '',
         '{{fechaActual}}': format(new Date(), "dd 'de' LLLL 'de' yyyy", { locale: es }),
-        '{{fechaGarantiaRecibida}}': formatDateForEmail(booking.guaranteeReceivedDate),
-        '{{fechaGarantiaDevuelta}}': formatDateForEmail(booking.guaranteeReturnedDate),
+        '{{fechaGarantiaRecibida}}': formatDateForEmail(guaranteeReceivedDate),
+        '{{fechaGarantiaDevuelta}}': formatDateForEmail(guaranteeReturnedDate),
       };
+
+      if (periodo) {
+          const pDate = parseDateSafely(periodo.fechaDesde);
+          const periodoLabel = pDate ? format(pDate, "MMMM yyyy", { locale: es }) : 'N/A';
+          const cuotaSaldo = Math.max(0, (periodo.montoAjustado || 0) - (periodo.montoPagado || 0));
+          baseReplacements['{{cuota.periodo}}'] = periodoLabel;
+          baseReplacements['{{cuota.vencimiento}}'] = formatDateForEmail(periodo.fechaVencimiento);
+          baseReplacements['{{cuota.monto}}'] = formatCurrencyForEmail(periodo.montoAjustado, currency);
+          baseReplacements['{{cuota.pagado}}'] = formatCurrencyForEmail(periodo.montoPagado, currency);
+          baseReplacements['{{cuota.saldo}}'] = formatCurrencyForEmail(cuotaSaldo, currency);
+      } else {
+          baseReplacements['{{cuota.periodo}}'] = '';
+          baseReplacements['{{cuota.vencimiento}}'] = '';
+          baseReplacements['{{cuota.monto}}'] = '';
+          baseReplacements['{{cuota.pagado}}'] = '';
+          baseReplacements['{{cuota.saldo}}'] = '';
+      }
 
       // Marcadores dinámicos para campos personalizados (1-6)
       for (let i = 1; i <= 6; i++) {
@@ -234,16 +264,19 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
       }
 
       if (payment) {
-          const paymentCurrency = payment.originalArsAmount ? 'ARS' : 'USD';
+          const paymentCurrency = payment.originalArsAmount ? 'ARS' : (payment.currency || currency);
           const paymentAmount = payment.originalArsAmount || payment.amount;
           
           baseReplacements['{{montoPago}}'] = formatCurrencyForEmail(paymentAmount, paymentCurrency);
           baseReplacements['{{fechaPago}}'] = formatDateForEmail(payment.date);
+      } else if (periodo && periodo.montoPagado > 0) {
+          baseReplacements['{{montoPago}}'] = formatCurrencyForEmail(periodo.montoPagado, currency);
+          baseReplacements['{{fechaPago}}'] = 'N/A';
       }
 
       return baseReplacements;
 
-  }, [booking, tenant, property, payment]);
+  }, [activeRecord, booking, contrato, periodo, tenant, property, payment]);
 
 
   useEffect(() => {
@@ -280,7 +313,7 @@ export function EmailSender({ booking, payment, children, isOpen, onOpenChange }
     onOpenChange(false);
   };
 
-  if (!booking || !tenant || !property) {
+  if (!activeRecord || !tenant || !property) {
       return null;
   }
 
