@@ -114,8 +114,8 @@ export default function ExpensesList({ expenses, categories, providers, properti
             {expenses.map(e => {
                 const isProperty = e.assignment.type === 'property';
                 return (
-                    <Card key={e.id} className={cn(
-                        "flex flex-col w-full overflow-hidden border-2 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+                    <Card key={e.id} onClick={() => setEditingExpense(e)} className={cn(
+                        "flex flex-col w-full overflow-hidden border-2 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer",
                         isProperty ? "border-blue-500/40" : "border-purple-500/40"
                     )}>
                         <CardHeader className={cn("p-4 py-3", isProperty ? "bg-blue-500/10" : "bg-purple-500/10")}>
@@ -160,7 +160,7 @@ export default function ExpensesList({ expenses, categories, providers, properti
                                 </div>
                             )}
                         </CardContent>
-                        <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30">
+                        <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30" onClick={(e) => e.stopPropagation()}>
                             {renderActions(e)}
                         </CardFooter>
                     </Card>

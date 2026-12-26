@@ -156,11 +156,11 @@ export default function ContratosList({ contratos, properties, tenants, onDataCh
             const proximoAjuste = calculateNextUpdate(c.fechaInicio, c.frecuenciaAjuste);
             
             return (
-                <Card key={c.id} className={cn("overflow-hidden border shadow-sm flex flex-col transition-all")}>
+                <Card key={c.id} onClick={() => setEditingContrato(c)} className={cn("overflow-hidden border shadow-sm flex flex-col transition-all cursor-pointer hover:shadow-md")}>
                     <CardHeader className={cn("flex flex-row justify-between items-start pb-3 py-3 px-4 border-b", styles.header)}>
                         <div className="flex-1 min-w-0">
                             <CardTitle className="text-lg">
-                                <button onClick={() => setSelectedTenant(tenants.find(t => t.id === c.tenantId) || null)} className={cn("text-left hover:underline font-bold truncate block w-full", styles.title)}>
+                                <button onClick={(e) => { e.stopPropagation(); setSelectedTenant(tenants.find(t => t.id === c.tenantId) || null); }} className={cn("text-left hover:underline font-bold truncate block w-full", styles.title)}>
                                     {c.tenantName}
                                 </button>
                             </CardTitle>
@@ -223,7 +223,7 @@ export default function ContratosList({ contratos, properties, tenants, onDataCh
                             <span className="text-muted-foreground font-bold uppercase">{t('contratos.payment_day')}: <span className="text-foreground">{t('contratos.day_x', { day: c.diaVencimiento })}</span></span>
                         </div>
                     </CardContent>
-                    <CardFooter className="p-2 px-4 justify-between border-t bg-muted/30">
+                    <CardFooter className="p-2 px-4 justify-between border-t bg-muted/30" onClick={(e) => e.stopPropagation()}>
                         <Button variant="default" size="sm" asChild className="h-8 font-bold text-xs shadow-sm">
                             <Link href={`/contratos/${c.id}`}>{t('contratos.detail_payments')}</Link>
                         </Button>

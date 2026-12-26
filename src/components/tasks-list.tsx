@@ -158,18 +158,20 @@ export default function TasksList({
                     const isSelected = selectedTaskIds.includes(task.id);
 
                     return (
-                        <Card key={task.id} className={cn(
-                            "overflow-hidden border-2 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+                        <Card key={task.id} onClick={() => setEditingTask(task)} className={cn(
+                            "overflow-hidden border-2 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer",
                             styles.border,
                             isSelected && "ring-2 ring-primary ring-offset-2"
                         )}>
                             <CardHeader className={cn("p-4 py-3 flex flex-row items-center gap-3 space-y-0", styles.header)}>
                                 {onSelectionChange && (
-                                    <Checkbox 
-                                        checked={isSelected}
-                                        onCheckedChange={(c) => onSelectionChange(task.id, !!c)}
-                                        className="border-primary"
-                                    />
+                                    <div onClick={(e) => e.stopPropagation()}>
+                                        <Checkbox 
+                                            checked={isSelected}
+                                            onCheckedChange={(c) => onSelectionChange(task.id, !!c)}
+                                            className="border-primary"
+                                        />
+                                    </div>
                                 )}
                                 <div className="flex-1 min-w-0">
                                     <CardTitle className={cn("text-base truncate font-bold", styles.title)}>{task.description}</CardTitle>
@@ -220,7 +222,7 @@ export default function TasksList({
                                     )}
                                 </div>
                             </CardContent>
-                            <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30">
+                            <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30" onClick={(e) => e.stopPropagation()}>
                                 {renderActions(task)}
                             </CardFooter>
                         </Card>

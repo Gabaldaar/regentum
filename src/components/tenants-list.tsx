@@ -118,7 +118,7 @@ export default function TenantsList({ tenants, allBookings, origins, onDataChang
             return "text-yellow-400 fill-yellow-400";
         };
         return (
-            <div className="flex items-center gap-0.5">
+            <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                 {[...Array(5)].map((_, index) => {
                     const val = index + 1;
                     return (
@@ -230,8 +230,8 @@ export default function TenantsList({ tenants, allBookings, origins, onDataChang
                     const bookingsCount = bookingsCountMap[tenant.id] || 0;
                     
                     return (
-                        <Card key={tenant.id} className={cn(
-                            "overflow-hidden border-2 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl", 
+                        <Card key={tenant.id} onClick={() => onEditTenant(tenant)} className={cn(
+                            "overflow-hidden border-2 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer", 
                             isLowRating ? "border-red-500/40" : isFiveStar ? "border-yellow-500/40" : "border-primary/20"
                         )}>
                             <CardHeader className={cn(
@@ -244,7 +244,7 @@ export default function TenantsList({ tenants, allBookings, origins, onDataChang
                                             "text-lg truncate font-bold flex-1", 
                                             isLowRating ? "text-red-700" : isFiveStar ? "text-amber-700" : "text-primary"
                                         )}>
-                                            <button onClick={() => setSelectedTenantDetails(tenant)} className="hover:underline text-left truncate block w-full">
+                                            <button onClick={(e) => { e.stopPropagation(); setSelectedTenantDetails(tenant); }} className="hover:underline text-left truncate block w-full">
                                                 {tenant.name}
                                             </button>
                                         </CardTitle>
@@ -284,7 +284,7 @@ export default function TenantsList({ tenants, allBookings, origins, onDataChang
                                     </div>
                                 )}
                             </CardContent>
-                            <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30">
+                            <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30" onClick={(e) => e.stopPropagation()}>
                                 {renderActions(tenant)}
                             </CardFooter>
                         </Card>

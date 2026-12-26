@@ -121,8 +121,8 @@ export default function PaymentsList({ payments }: PaymentsListProps) {
             {payments.map(p => {
                 const isUsdReceived = p.realReceivedCurrency === 'USD';
                 return (
-                    <Card key={p.id} className={cn(
-                        "flex flex-col w-full overflow-hidden border-2 shadow-sm transition-all",
+                    <Card key={p.id} onClick={() => setEditingPayment(p)} className={cn(
+                        "flex flex-col w-full overflow-hidden border-2 shadow-sm transition-all cursor-pointer hover:shadow-md",
                         isUsdReceived ? "border-green-500/30" : "border-blue-500/30"
                     )}>
                         <CardHeader className={cn("p-4 py-3", isUsdReceived ? "bg-green-500/10" : "bg-blue-500/10")}>
@@ -150,7 +150,7 @@ export default function PaymentsList({ payments }: PaymentsListProps) {
                                 </div>
                             )}
                         </CardContent>
-                        <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30">
+                        <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30" onClick={(e) => e.stopPropagation()}>
                             {renderActions(p)}
                         </CardFooter>
                     </Card>

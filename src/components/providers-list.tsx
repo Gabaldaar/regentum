@@ -97,7 +97,7 @@ export default function ProvidersList({
             return "text-yellow-400 fill-yellow-400";
         };
         return (
-            <div className="flex items-center gap-0.5">
+            <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                 {[...Array(5)].map((_, index) => {
                     const val = index + 1;
                     return (
@@ -237,8 +237,8 @@ export default function ProvidersList({
                     const isProtected = (isAdmin || isWorkspaceOwner || isMasterAdminId) && p.role !== 'owner';
 
                     return (
-                        <Card key={p.id} className={cn(
-                            "overflow-hidden border-2 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+                        <Card key={p.id} onClick={() => onEditProvider(p)} className={cn(
+                            "overflow-hidden border-2 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer",
                             borderClass
                         )}>
                             <CardHeader className={cn("p-4 py-3", headerClass)}>
@@ -280,7 +280,7 @@ export default function ProvidersList({
                                         <Mail className="h-3.5 w-3.5" />
                                         <span className="text-[10px] uppercase font-bold">{t('providers.card.email')}</span>
                                         {p.email ? (
-                                          <a href={`mailto:${p.email}`} className="text-primary hover:underline ml-auto truncate max-w-[200px]">{p.email}</a>
+                                          <a href={`mailto:${p.email}`} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline ml-auto truncate max-w-[200px]">{p.email}</a>
                                         ) : (
                                           <span className="text-muted-foreground italic ml-auto">-</span>
                                         )}
@@ -289,7 +289,7 @@ export default function ProvidersList({
                                         <div className="flex items-center gap-2 text-muted-foreground border-b pb-2">
                                             <Phone className="h-3.5 w-3.5" />
                                             <span className="text-[10px] uppercase font-bold">{t('providers.card.phone')}</span>
-                                            <a href={telLink || '#'} className="font-medium text-foreground ml-auto">{p.countryCode || '+54'} {p.phone}</a>
+                                            <a href={telLink || '#'} onClick={(e) => e.stopPropagation()} className="font-medium text-foreground ml-auto">{p.countryCode || '+54'} {p.phone}</a>
                                         </div>
                                     )}
                                     {p.address && (
@@ -334,7 +334,7 @@ export default function ProvidersList({
                                     </>
                                 )}
                             </CardContent>
-                            <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30">
+                            <CardFooter className="p-2 px-4 justify-end border-t bg-muted/30" onClick={(e) => e.stopPropagation()}>
                                 {renderActions(p)}
                             </CardFooter>
                         </Card>
