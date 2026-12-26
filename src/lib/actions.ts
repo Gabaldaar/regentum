@@ -241,6 +241,13 @@ export async function addProperty(ps: any, fd: FormData) {
     managementCommission: parseFloat(fd.get('managementCommission') as string) || 0,
   };
 
+  for (let i = 1; i <= 6; i++) {
+    const labelKey = `customField${i}Label`;
+    const valueKey = `customField${i}Value`;
+    if (fd.has(labelKey)) data[labelKey] = (fd.get(labelKey) as string) || '';
+    if (fd.has(valueKey)) data[valueKey] = (fd.get(valueKey) as string) || '';
+  }
+
   if (id) {
     await setDoc(doc(db, 'properties', id), data).catch(handleError(`properties/${id}`, 'write', data));
   } else {
@@ -261,7 +268,13 @@ export async function updateProperty(ps: any, fd: FormData) {
     'name', 'address', 'imageUrl', 'propertyUrl', 'notes', 'ownerNotes',
     'contractTemplate', 'contractSignatureUrl', 'priceSheetName', 
     'ownerName', 'ownerDni', 'ownerAddress', 'ownerPhone', 'ownerEmail', 
-    'managementCommission'
+    'managementCommission',
+    'customField1Label', 'customField1Value',
+    'customField2Label', 'customField2Value',
+    'customField3Label', 'customField3Value',
+    'customField4Label', 'customField4Value',
+    'customField5Label', 'customField5Value',
+    'customField6Label', 'customField6Value',
   ];
 
   for (const f of allFields) {
