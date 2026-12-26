@@ -451,6 +451,7 @@
     "no_properties": "No hay propiedades encontradas.",
     "analyzing_balances": "Analisando saldos de las propiedades...",
     "to_collect": "A Cobrar este mes:",
+    "total_to_collect": "Total a Cobrar:",
     "up_to_date": "Al día / Sin cobros pendientes",
     "next_adjustment": "Ajuste de cuota en",
     "ical_sync": "Sincronización de Calendario (iCal)",

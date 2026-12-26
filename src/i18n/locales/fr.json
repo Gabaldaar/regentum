@@ -451,6 +451,7 @@
     "no_properties": "Aucun bien trouvé.",
     "analyzing_balances": "Analyse des soldes...",
     "to_collect": "À percevoir ce mois :",
+    "total_to_collect": "Total à percevoir :",
     "up_to_date": "À jour / Pas de soldes",
     "next_adjustment": "Révision loyer dans",
     "ical_sync": "Synchro iCal",

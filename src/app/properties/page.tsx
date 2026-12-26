@@ -17,7 +17,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { Loader2, Banknote, History, AlertTriangle, Home, Upload } from "lucide-react";
 import { parseDateSafely, cn } from "@/lib/utils";
-import { startOfToday, endOfMonth, isBefore, isSameDay, addMonths, format } from 'date-fns';
+import { startOfToday, startOfMonth, endOfMonth, isBefore, isSameDay, isWithinInterval, addMonths, format } from 'date-fns';
 import { es, enUS, ptBR } from 'date-fns/locale';
 import { PropertyAddForm } from '@/components/property-add-form';
 import { useTranslation } from "@/i18n/useTranslation";
@@ -32,6 +32,7 @@ const locales: Record<string, any> = { es, en: enUS, pt: ptBR };
 
 interface PropertyWithFinancials extends Property {
     pendingBalances: Record<string, number>;
+    totalBalances: Record<string, number>;
     nextAdjustmentDate?: Date | null;
 }
 
@@ -63,34 +64,40 @@ export default function PropertiesPage() {
         setProviders(allProviders);
 
         const today = startOfToday();
+        const currentMonthStart = startOfMonth(today);
         const currentMonthEnd = endOfMonth(today);
         const nextMonthEnd = endOfMonth(addMonths(today, 1));
 
         const enrichedProperties = allProperties.map(property => {
             const balances: Record<string, number> = {};
+            const totalBalances: Record<string, number> = {};
             let nextAdj: Date | null = null;
 
             // 1. Calcular saldos de Reservas Temporarias
             allBookings.filter(b => b.propertyId === property.id).forEach(b => {
-                const endDate = parseDateSafely(b.endDate);
                 const isCancelled = b.status === 'cancelled';
-                const isPast = endDate && isBefore(endDate, today) && !isSameDay(endDate, today);
+                if (isCancelled || (b.balance || 0) <= 0.01) return;
 
-                if (!isCancelled && !isPast && (b.balance || 0) > 0.01) {
-                    const currency = b.currency || 'USD';
+                const currency = b.currency || 'USD';
+                totalBalances[currency] = (totalBalances[currency] || 0) + b.balance;
+
+                const startDate = parseDateSafely(b.startDate);
+                if (startDate && isWithinInterval(startDate, { start: currentMonthStart, end: currentMonthEnd })) {
                     balances[currency] = (balances[currency] || 0) + b.balance;
                 }
             });
 
             // 2. Calcular saldos de Contratos y buscar próximo ajuste
             allPeriodos.filter(pp => pp.propertyId === property.id).forEach(pp => {
-                const dueDate = parseDateSafely(pp.fechaVencimiento);
-                if (dueDate && (isBefore(dueDate, currentMonthEnd) || isSameDay(dueDate, currentMonthEnd))) {
-                    const contrato = allContratos.find(c => c.id === pp.contratoId);
-                    if (contrato && (contrato.status === 'active' || contrato.status === 'ended')) {
-                        const currency = contrato.moneda || 'ARS';
-                        const balance = (pp.montoAjustado || 0) - (pp.montoPagado || 0);
-                        if (balance > 0.01) {
+                const contrato = allContratos.find(c => c.id === pp.contratoId);
+                if (contrato && (contrato.status === 'active' || contrato.status === 'ended')) {
+                    const currency = contrato.moneda || 'ARS';
+                    const balance = (pp.montoAjustado || 0) - (pp.montoPagado || 0);
+                    if (balance > 0.01) {
+                        totalBalances[currency] = (totalBalances[currency] || 0) + balance;
+
+                        const dueDate = parseDateSafely(pp.fechaVencimiento);
+                        if (dueDate && (isBefore(dueDate, currentMonthEnd) || isSameDay(dueDate, currentMonthEnd))) {
                             balances[currency] = (balances[currency] || 0) + balance;
                         }
                     }
@@ -112,6 +119,7 @@ export default function PropertiesPage() {
             return {
                 ...property,
                 pendingBalances: balances,
+                totalBalances,
                 nextAdjustmentDate: nextAdj
             };
         }).sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
@@ -200,7 +208,9 @@ export default function PropertiesPage() {
         {loading && properties.length === 0 ? renderSkeletons() : properties.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {properties.map((property) => {
-                    const hasPending = Object.keys(property.pendingBalances).length > 0;
+                    const hasMonthlyPending = Object.keys(property.pendingBalances).length > 0;
+                    const hasTotalPending = Object.keys(property.totalBalances).length > 0;
+                    const hasPending = hasMonthlyPending || hasTotalPending;
                     const isCurrentlyUploading = uploadingId === property.id;
                     
                     return (
@@ -271,18 +281,37 @@ export default function PropertiesPage() {
                                     hasPending ? "bg-orange-50/10 group-hover:bg-orange-50/20" : "bg-muted/30 group-hover:bg-muted/50"
                                 )}>
                                     {hasPending ? (
-                                        <div className="w-full space-y-1">
-                                            <div className="flex items-center gap-1.5 text-orange-600 font-bold text-[10px] uppercase mb-1">
-                                                <Banknote className="h-3 w-3" />
-                                                {t('properties.to_collect')}
-                                            </div>
-                                            <div className="flex flex-wrap gap-2">
-                                                {Object.entries(property.pendingBalances).map(([curr, amount]) => (
-                                                    <Badge key={curr} variant="default" className="bg-orange-600 h-5 text-[10px]">
-                                                        {formatCurrency(amount, curr)}
-                                                    </Badge>
-                                                ))}
-                                            </div>
+                                        <div className="w-full space-y-2">
+                                            {hasMonthlyPending && (
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-1.5 text-orange-600 font-bold text-[10px] uppercase">
+                                                        <Banknote className="h-3 w-3" />
+                                                        {t('properties.to_collect')}
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {Object.entries(property.pendingBalances).map(([curr, amount]) => (
+                                                            <Badge key={curr} variant="default" className="bg-orange-600 h-5 text-[10px]">
+                                                                {formatCurrency(amount, curr)}
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {hasTotalPending && (
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-1.5 text-muted-foreground font-bold text-[10px] uppercase">
+                                                        <Banknote className="h-3 w-3" />
+                                                        {t('properties.total_to_collect')}
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {Object.entries(property.totalBalances).map(([curr, amount]) => (
+                                                            <Badge key={curr} variant="secondary" className="h-5 text-[10px] font-semibold">
+                                                                {formatCurrency(amount, curr)}
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     ) : (
                                         <span className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">{t('properties.up_to_date')}</span>

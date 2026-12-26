@@ -450,6 +450,7 @@
     "no_properties": "No properties found.",
     "analyzing_balances": "Analyzing property balances...",
     "to_collect": "To collect this month:",
+    "total_to_collect": "Total to Collect:",
     "up_to_date": "Up to date / No pending balances",
     "next_adjustment": "Fee adjustment in",
     "ical_sync": "Calendar Sync (iCal)",
